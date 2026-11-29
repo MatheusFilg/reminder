@@ -20,6 +20,8 @@ import { installLinuxIcons, installLinuxTrayIcon } from "./icons";
 import { resolveTrayIconPath, resolveTrayIconViewsUri } from "./themePack";
 import { join } from "path";
 
+await maybeAutoUpdateOnStartup();
+
 const POPOVER_WIDTH = 440;
 const POPOVER_HEIGHT = 640;
 const CORNER_RADIUS = 16;
@@ -292,8 +294,6 @@ try {
 }
 
 refreshTrayImage();
-
-void maybeAutoUpdateOnStartup();
 
 const settings = getSettings();
 setAutostart(settings.autostart);

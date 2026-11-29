@@ -1,7 +1,12 @@
 import { Updater } from "electrobun/bun";
+import { join } from "path";
 
-/** Baixa atualização no startup; não reinicia na hora (evita “abrir e o app reabrir”). */
-export async function maybeAutoUpdateOnStartup() {
+/**
+ * Auto-update em duas fases (stable):
+ * 1) Primeira abertura com update: baixa o .tar em background (app segue na versão atual).
+ * 2) Próxima abertura (após Sair): se o .tar já existe, aplica antes da UI e reinicia.
+ */
+export async function maybeAutoUpdateOnStartup(): Promise<void> {
 	try {
 		const local = await Updater.getLocalInfo();
 		if (!local.channel || local.channel === "dev") return;
@@ -10,7 +15,23 @@ export async function maybeAutoUpdateOnStartup() {
 		const check = await Updater.checkForUpdate();
 		if (!check.updateAvailable) return;
 
-		await Updater.downloadUpdate();
+		const appDataFolder = await Updater.appDataFolder();
+		const latestTarPath = join(
+			appDataFolder,
+			"self-extraction",
+			`${check.hash}.tar`,
+		);
+		const tarReady = await Bun.file(latestTarPath).exists();
+
+		if (tarReady) {
+			await Updater.downloadUpdate();
+			await Updater.applyUpdate();
+			return;
+		}
+
+		void Updater.downloadUpdate().catch((error) => {
+			console.warn("[Reminder] Auto-update download:", error);
+		});
 	} catch (error) {
 		console.warn("[Reminder] Auto-update:", error);
 	}

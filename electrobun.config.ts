@@ -4,7 +4,7 @@ export default {
 	app: {
 		name: "Reminder",
 		identifier: "dev.reminder.app",
-		version: "0.1.9",
+		version: "0.1.10",
 	},
 	runtime: {
 		exitOnLastWindowClosed: false,
