@@ -2,7 +2,13 @@ import { BrowserWindow, PATHS, Screen, Tray, Utils } from "electrobun/bun";
 import { getSettings, saveSettings } from "./db";
 import { setAutostart } from "./autostart";
 import { createReminderRPC } from "./rpc";
-import { notifyAllDayRemindersOnOpen, startScheduler } from "./scheduler";
+import { getNextUpcoming, truncateTrayLabel } from "./nextUpcoming";
+import { normalizeExternalUrl } from "./meetingUrl";
+import {
+	notifyAllDayRemindersOnOpen,
+	onSchedulerTick,
+	startScheduler,
+} from "./scheduler";
 import {
 	maybeSyncGoogleCalendarOnAppOpen,
 	setGoogleCalendarSyncCompleteListener,
@@ -107,18 +113,42 @@ function emitUiEvent(reason: string) {
 
 function buildTrayMenu() {
 	const paused = getSettings().pausedGlobally;
-	return [
-		{ type: "normal" as const, label: "Abrir", action: "open" },
-		{ type: "normal" as const, label: "Novo lembrete", action: "new" },
+	const next = getNextUpcoming();
+	const items: Array<
+		| { type: "normal"; label: string; action: string }
+		| { type: "divider" }
+		| { type: "disabled"; label: string }
+	> = [];
+
+	if (next) {
+		items.push({
+			type: "disabled",
+			label: truncateTrayLabel(`Próximo: ${next.title} · ${next.timeLabel}`),
+		});
+		if (next.meetingUrl) {
+			items.push({
+				type: "normal",
+				label: "Entrar na reunião",
+				action: "join-meeting",
+			});
+		}
+		items.push({ type: "divider" });
+	}
+
+	items.push(
+		{ type: "normal", label: "Abrir", action: "open" },
+		{ type: "normal", label: "Novo lembrete", action: "new" },
 		{
-			type: "normal" as const,
+			type: "normal",
 			label: paused ? "Retomar lembretes" : "Pausar todos",
 			action: "pause",
 		},
-		{ type: "normal" as const, label: "Configurações", action: "settings" },
-		{ type: "divider" as const },
-		{ type: "normal" as const, label: "Sair", action: "quit" },
-	];
+		{ type: "normal", label: "Configurações", action: "settings" },
+		{ type: "divider" },
+		{ type: "normal", label: "Sair", action: "quit" },
+	);
+
+	return items;
 }
 
 function refreshTrayMenu() {
@@ -199,6 +229,12 @@ function handleTrayAction(action: string) {
 			showPopover();
 			setTimeout(() => emitUiEvent("open-settings"), 80);
 			break;
+		case "join-meeting": {
+			const meetingUrl = getNextUpcoming()?.meetingUrl;
+			const safe = meetingUrl ? normalizeExternalUrl(meetingUrl) : null;
+			if (safe) Utils.openExternal(safe);
+			break;
+		}
 		case "quit":
 			tray?.remove();
 			Utils.quit();
@@ -265,8 +301,10 @@ startScheduler();
 setGoogleCalendarSyncCompleteListener((result) => {
 	if (!result.error) {
 		emitUiEvent("google-calendar");
+		refreshTrayMenu();
 	}
 });
+onSchedulerTick(() => refreshTrayMenu());
 startGoogleCalendarBackgroundSync();
 if (settings.pinned) {
 	showPopover();

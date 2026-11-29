@@ -22,6 +22,7 @@ export const IMPORTED_EVENTS_DDL = `
     source TEXT NOT NULL DEFAULT 'ics',
     imported_at TEXT NOT NULL DEFAULT (datetime('now')),
     raw_snippet TEXT,
+    meeting_url TEXT,
     UNIQUE (source, external_id)
   );
 
@@ -39,6 +40,12 @@ export const IMPORTED_EVENTS_DDL = `
 
 export function migrateImportedEvents(database: Database) {
 	database.exec(IMPORTED_EVENTS_DDL);
+	const cols = database
+		.query("PRAGMA table_info(imported_events)")
+		.all() as { name: string }[];
+	if (!cols.some((c) => c.name === "meeting_url")) {
+		database.exec("ALTER TABLE imported_events ADD COLUMN meeting_url TEXT");
+	}
 	migrateImportedIgnore(database);
 }
 
@@ -63,6 +70,7 @@ export interface UpsertImportedInput {
 	allDay: boolean;
 	source: ImportedEventSource;
 	rawSnippet?: string | null;
+	meetingUrl?: string | null;
 }
 
 export function upsertImportedEvents(
@@ -71,8 +79,8 @@ export function upsertImportedEvents(
 ): { imported: number; updated: number } {
 	const insert = database.query(
 		`INSERT INTO imported_events (
-      external_id, summary, description, starts_at, ends_at, all_day, source, raw_snippet
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      external_id, summary, description, starts_at, ends_at, all_day, source, raw_snippet, meeting_url
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(source, external_id) DO UPDATE SET
       summary = excluded.summary,
       description = excluded.description,
@@ -80,6 +88,7 @@ export function upsertImportedEvents(
       ends_at = excluded.ends_at,
       all_day = excluded.all_day,
       raw_snippet = excluded.raw_snippet,
+      meeting_url = excluded.meeting_url,
       imported_at = datetime('now')`,
 	);
 
@@ -103,6 +112,7 @@ export function upsertImportedEvents(
 			ev.allDay ? 1 : 0,
 			ev.source,
 			ev.rawSnippet?.slice(0, 500) ?? null,
+			ev.meetingUrl ?? null,
 		);
 		if (before) updated++;
 		else imported++;

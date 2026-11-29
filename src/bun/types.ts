@@ -44,6 +44,7 @@ export interface ImportedEventRow {
 	source: ImportedEventSource;
 	imported_at: string;
 	raw_snippet: string | null;
+	meeting_url: string | null;
 }
 
 export interface ReminderListItem {
@@ -63,6 +64,8 @@ export interface ReminderListItem {
 	nameFull?: string;
 	/** Tags de contexto (ex.: Feriado). */
 	displayTags?: string[];
+	/** Link de videoconferência (eventos importados). */
+	meetingUrl?: string;
 }
 
 export type ThemeMode = "system" | "light" | "dark";

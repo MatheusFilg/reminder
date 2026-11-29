@@ -56,6 +56,28 @@ describe("imported events db", () => {
 		expect(rows[0].summary).toBe("A atualizado");
 	});
 
+	test("upsert persiste meeting_url", () => {
+		const database = openTestDb();
+		upsertImportedEvents(database, [
+			{
+				externalId: "g-1",
+				summary: "Call",
+				description: "",
+				startsAt: "2026-05-01T10:00:00.000Z",
+				endsAt: null,
+				allDay: false,
+				source: "google",
+				meetingUrl: "https://meet.google.com/aaa-bbb-ccc",
+			},
+		]);
+		const rows = listImportedInWindow(
+			database,
+			"2026-01-01T00:00:00.000Z",
+			"2026-12-31T23:59:59.999Z",
+		);
+		expect(rows[0].meeting_url).toBe("https://meet.google.com/aaa-bbb-ccc");
+	});
+
 	test("listImportedInWindow filters by starts_at", () => {
 		const database = openTestDb();
 		upsertImportedEvents(database, [

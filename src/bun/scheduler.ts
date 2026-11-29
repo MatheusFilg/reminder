@@ -74,7 +74,7 @@ function shouldFireImported(
 	return true;
 }
 
-function importedListWindow(now: Date, missedHours: number) {
+export function importedListWindow(now: Date, missedHours: number) {
 	const from = new Date(now.getTime() - missedHours * 60 * 60 * 1000);
 	const to = new Date(now);
 	to.setDate(to.getDate() + ICS_IMPORT_WINDOW_DAYS);
