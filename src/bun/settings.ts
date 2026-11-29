@@ -53,5 +53,6 @@ export function appSettingsFromMap(
 			map.googleCalendarSyncIntervalMinutes,
 			defaults.googleCalendarSyncIntervalMinutes,
 		),
+		lastIcsFilePath: map.lastIcsFilePath?.trim() ?? defaults.lastIcsFilePath,
 	};
 }

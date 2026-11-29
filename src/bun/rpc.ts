@@ -26,9 +26,19 @@ import {
 	dismissImportedSimilarDb,
 	listImportedIgnoreRulesDb,
 	removeImportedIgnoreRuleDb,
+	db,
 } from "./db";
 import { ICS_IMPORT_WINDOW_DAYS } from "./ics";
 import { prepareIcsImport } from "./icsImport";
+import {
+	importIcsTextIntoDb,
+	pickIcsFilePathWithZenity,
+	readIcsTextFromPath,
+} from "./icsImportPath";
+import {
+	setNotificationSnoozeCallback,
+	startLinuxNotificationActionListener,
+} from "./linuxNotificationSnooze";
 import {
 	formatImportedEventTitle,
 	shouldHideImportedDescription,
@@ -117,7 +127,15 @@ export type ReminderRPC = {
 				response: { ok: true };
 			};
 			importIcs: {
-				params: { text: string };
+				params: { text: string; sourcePath?: string };
+				response: { imported: number; skipped: number; error?: string };
+			};
+			pickAndImportIcs: {
+				params: {};
+				response: { imported: number; skipped: number; path?: string; error?: string };
+			};
+			reimportLastIcs: {
+				params: {};
 				response: { imported: number; skipped: number; error?: string };
 			};
 			getGoogleCalendarStatus: { params: {}; response: GoogleCalendarStatus };
@@ -264,6 +282,8 @@ export function createReminderRPC(
 	};
 
 	onSchedulerTick(() => emitChanged("scheduler"));
+	startLinuxNotificationActionListener();
+	setNotificationSnoozeCallback(() => emitChanged("snooze"));
 
 	return BrowserView.defineRPC<ReminderRPC>({
 		maxRequestTime: 180_000,
@@ -422,7 +442,7 @@ export function createReminderRPC(
 					onDeferPopoverBlur?.(ms ?? 12_000);
 					return { ok: true };
 				},
-				importIcs: ({ text }) => {
+				importIcs: ({ text, sourcePath }) => {
 					const prepared = prepareIcsImport(text);
 					if (prepared.error) {
 						return {
@@ -432,12 +452,80 @@ export function createReminderRPC(
 						};
 					}
 					const { imported, updated } = upsertImportedEventsDb(prepared.events);
+					if (sourcePath?.trim()) {
+						saveSettings({ lastIcsFilePath: sourcePath.trim() });
+					}
 					runSchedulerTick();
 					emitChanged("import-ics");
 					return {
 						imported: imported + updated,
 						skipped: prepared.skipped,
 					};
+				},
+				pickAndImportIcs: async () => {
+					const path = await pickIcsFilePathWithZenity();
+					if (!path) {
+						return {
+							imported: 0,
+							skipped: 0,
+							error: "Nenhum arquivo escolhido.",
+						};
+					}
+					try {
+						const text = readIcsTextFromPath(path);
+						const result = importIcsTextIntoDb(db, text);
+						if (result.error) {
+							return {
+								imported: 0,
+								skipped: result.skipped,
+								error: result.error,
+							};
+						}
+						saveSettings({ lastIcsFilePath: path });
+						runSchedulerTick();
+						emitChanged("import-ics");
+						return {
+							imported: result.imported,
+							skipped: result.skipped,
+							path,
+						};
+					} catch (e) {
+						return {
+							imported: 0,
+							skipped: 0,
+							error: e instanceof Error ? e.message : String(e),
+						};
+					}
+				},
+				reimportLastIcs: () => {
+					const { lastIcsFilePath } = getSettings();
+					if (!lastIcsFilePath.trim()) {
+						return {
+							imported: 0,
+							skipped: 0,
+							error: "Nenhum arquivo lembrado. Importe um .ics pelo caminho (botão Escolher arquivo).",
+						};
+					}
+					try {
+						const text = readIcsTextFromPath(lastIcsFilePath);
+						const result = importIcsTextIntoDb(db, text);
+						if (result.error) {
+							return {
+								imported: 0,
+								skipped: result.skipped,
+								error: result.error,
+							};
+						}
+						runSchedulerTick();
+						emitChanged("import-ics");
+						return { imported: result.imported, skipped: result.skipped };
+					} catch (e) {
+						return {
+							imported: 0,
+							skipped: 0,
+							error: e instanceof Error ? e.message : String(e),
+						};
+					}
 				},
 				getGoogleCalendarStatus: () => getGoogleCalendarStatus(),
 				getAppVersion: async () => ({ version: await getAppVersionLabel() }),

@@ -61,6 +61,7 @@ interface AppSettings {
 	theme: ThemeMode;
 	themePack: ThemePackId;
 	googleCalendarSyncIntervalMinutes: GoogleCalendarSyncIntervalMinutes;
+	lastIcsFilePath: string;
 }
 
 interface AlertPreset {
@@ -134,7 +135,20 @@ type ReminderRPC = {
 				response: { ok: true };
 			};
 			importIcs: {
-				params: { text: string };
+				params: { text: string; sourcePath?: string };
+				response: { imported: number; skipped: number; error?: string };
+			};
+			pickAndImportIcs: {
+				params: {};
+				response: {
+					imported: number;
+					skipped: number;
+					path?: string;
+					error?: string;
+				};
+			};
+			reimportLastIcs: {
+				params: {};
 				response: { imported: number; skipped: number; error?: string };
 			};
 			getGoogleCalendarStatus: {
@@ -898,6 +912,12 @@ function renderList() {
   `;
 }
 
+function shortPathLabel(path: string, max = 48) {
+	const trimmed = path.trim();
+	if (trimmed.length <= max) return trimmed;
+	return `…${trimmed.slice(-(max - 1))}`;
+}
+
 function formatGoogleSyncLabel(iso: string | null) {
 	if (!iso) return "Ainda não sincronizado";
 	try {
@@ -1123,8 +1143,17 @@ function renderSettingsCalendars() {
       <div class="setting-card setting-card-column">
         <span class="setting-copy">
           <span class="setting-title">Importar calendário (.ics)</span>
-          <span class="setting-hint">Próximos 90 dias, somente leitura. Recorrências (RRULE) são ignoradas.</span>
+          <span class="setting-hint">Próximos 90 dias, somente leitura. Recorrências (RRULE) são ignoradas. <strong>Escolher arquivo</strong> guarda o caminho para reimportar depois (zenity).</span>
         </span>
+        <div class="ics-import-actions">
+          <button type="button" class="btn" id="ics-pick-import">Escolher arquivo…</button>
+          <button type="button" class="btn" id="ics-reimport" ${!(state.settings?.lastIcsFilePath?.trim()) ? "disabled" : ""}>Reimportar agora</button>
+        </div>
+        ${
+					state.settings?.lastIcsFilePath?.trim()
+						? `<p class="setting-hint ics-path-hint" title="${escapeHtml(state.settings.lastIcsFilePath)}">Arquivo: ${escapeHtml(shortPathLabel(state.settings.lastIcsFilePath))}</p>`
+						: ""
+				}
         <input type="file" id="ics-file" accept=".ics,text/calendar" class="setting-file" />
         <p class="import-status" id="import-status" hidden></p>
       </div>
@@ -1381,6 +1410,50 @@ function bindMainEvents() {
 	});
 	document.getElementById("google-disconnect")?.addEventListener("click", () => {
 		openGoogleDisconnectModal();
+	});
+	document.getElementById("ics-pick-import")?.addEventListener("click", async () => {
+		const status = document.getElementById("import-status");
+		if (!status) return;
+		status.hidden = false;
+		status.textContent = "Aguardando arquivo…";
+		try {
+			const result = await electrobun.rpc!.request.pickAndImportIcs({});
+			if (result.error) {
+				status.textContent = result.error;
+				status.classList.add("import-error");
+			} else {
+				status.classList.remove("import-error");
+				status.textContent = `${result.imported} evento(s) importado(s)${
+					result.skipped ? `, ${result.skipped} ignorado(s)` : ""
+				}.`;
+				await refresh();
+			}
+		} catch {
+			status.textContent = "Não foi possível importar o arquivo.";
+			status.classList.add("import-error");
+		}
+	});
+	document.getElementById("ics-reimport")?.addEventListener("click", async () => {
+		const status = document.getElementById("import-status");
+		if (!status) return;
+		status.hidden = false;
+		status.textContent = "Reimportando…";
+		try {
+			const result = await electrobun.rpc!.request.reimportLastIcs({});
+			if (result.error) {
+				status.textContent = result.error;
+				status.classList.add("import-error");
+			} else {
+				status.classList.remove("import-error");
+				status.textContent = `${result.imported} evento(s) atualizado(s)${
+					result.skipped ? `, ${result.skipped} ignorado(s)` : ""
+				}.`;
+				await refresh();
+			}
+		} catch {
+			status.textContent = "Não foi possível reimportar.";
+			status.classList.add("import-error");
+		}
 	});
 	document.getElementById("ics-file")?.addEventListener("change", async (e) => {
 		const input = e.target as HTMLInputElement;

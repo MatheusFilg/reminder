@@ -4,7 +4,10 @@ import { getSettings } from "./db";
 import type { ImportedEventRow, ReminderRow } from "./types";
 import { formatOccurrenceLabel } from "./recurrence";
 import { formatImportedEventTitle } from "./importedDisplay";
-import { showLinuxDesktopNotification } from "./linuxDesktopNotify";
+import {
+	showLinuxDesktopNotification,
+	showLinuxDesktopNotificationWithSnooze,
+} from "./linuxDesktopNotify";
 import {
 	resolveNotificationSoundPath,
 	resolveReminderSavedSoundPath,
@@ -177,7 +180,11 @@ export async function showReminderNotification(
 	const body = notificationBody(reminder, when, occurrence);
 
 	if (process.platform === "linux") {
-		await showLinuxNotification(title, body);
+		await showLinuxDesktopNotificationWithSnooze(title, body, {
+			reminderId: reminder.id,
+			occurrenceAt,
+			minutesBefore,
+		});
 		await playLinuxNotificationSound();
 		return;
 	}

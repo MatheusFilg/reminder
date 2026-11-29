@@ -1,4 +1,11 @@
 import { Utils } from "electrobun/bun";
+import {
+	buildSnoozeActionGdbusArray,
+	linuxSnoozeActionsAvailable,
+	parseGdbusNotifyId,
+	registerPendingNotification,
+	type PendingNotificationContext,
+} from "./linuxNotificationSnooze";
 
 /**
  * Mostra notificação visual no Linux.
@@ -22,14 +29,37 @@ export async function showLinuxDesktopNotification(
 		// continua para fallbacks
 	}
 
-	const okGdbus = await tryGdbusNotify(title, body);
-	if (okGdbus) return true;
+	const gdbusId = await tryGdbusNotify(title, body);
+	if (gdbusId !== null) return true;
 
 	return tryNotifySend(title, body);
 }
 
-async function tryGdbusNotify(title: string, body: string): Promise<boolean> {
+export async function showLinuxDesktopNotificationWithSnooze(
+	title: string,
+	body: string,
+	ctx: PendingNotificationContext,
+	subtitle = "Reminder",
+): Promise<boolean> {
+	if (!linuxSnoozeActionsAvailable()) {
+		return showLinuxDesktopNotification(title, body, subtitle);
+	}
+	const actions = buildSnoozeActionGdbusArray();
+	const notifyId = await tryGdbusNotify(title, body, actions);
+	if (notifyId === null) {
+		return showLinuxDesktopNotification(title, body, subtitle);
+	}
+	registerPendingNotification(notifyId, ctx);
+	return true;
+}
+
+async function tryGdbusNotify(
+	title: string,
+	body: string,
+	actionArgs: string[] = [],
+): Promise<number | null> {
 	try {
+		const actionsJson = JSON.stringify(actionArgs);
 		const proc = Bun.spawn(
 			[
 				"gdbus",
@@ -46,16 +76,18 @@ async function tryGdbusNotify(title: string, body: string): Promise<boolean> {
 				"dialog-information",
 				title,
 				body,
-				"[]",
+				actionsJson,
 				"{}",
 				"-1",
 			],
-			{ stdout: "ignore", stderr: "pipe" },
+			{ stdout: "pipe", stderr: "pipe" },
 		);
+		const stdout = await new Response(proc.stdout).text();
 		const code = await proc.exited;
-		return code === 0;
+		if (code !== 0) return null;
+		return parseGdbusNotifyId(stdout);
 	} catch {
-		return false;
+		return null;
 	}
 }
 

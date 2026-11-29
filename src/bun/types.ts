@@ -83,6 +83,8 @@ export interface AppSettings {
 	theme: ThemeMode;
 	themePack: ThemePackId;
 	googleCalendarSyncIntervalMinutes: GoogleCalendarSyncIntervalMinutes;
+	/** Último arquivo .ics importado por caminho (reimportar). */
+	lastIcsFilePath: string;
 }
 
 export interface AlertPreset {

@@ -110,6 +110,7 @@ export const defaultSettings: AppSettings = {
 	theme: "system",
 	themePack: "default",
 	googleCalendarSyncIntervalMinutes: 30,
+	lastIcsFilePath: "",
 };
 
 export function getSettings(): AppSettings {

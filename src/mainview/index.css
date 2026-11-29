@@ -625,6 +625,18 @@ label.setting-card {
 	color: var(--text);
 }
 
+.ics-import-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-bottom: 0.5rem;
+}
+
+.ics-path-hint {
+	margin: 0 0 0.35rem;
+	word-break: break-all;
+}
+
 .setting-file {
 	font-size: 0.78rem;
 	color: var(--muted);
