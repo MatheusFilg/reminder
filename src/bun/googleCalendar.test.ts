@@ -31,6 +31,16 @@ describe("googleCalendar", () => {
 		expect(row!.allDay).toBe(false);
 	});
 
+	test("maps meeting link from hangoutLink", () => {
+		const row = googleEventToUpsert({
+			id: "meet1",
+			summary: "Standup",
+			start: { dateTime: "2026-04-10T15:00:00-03:00" },
+			hangoutLink: "https://meet.google.com/abc-defg-hij",
+		});
+		expect(row!.meetingUrl).toBe("https://meet.google.com/abc-defg-hij");
+	});
+
 	test("maps all-day event", () => {
 		const row = googleEventToUpsert({
 			id: "day1",

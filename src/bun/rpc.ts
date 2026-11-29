@@ -62,6 +62,7 @@ import {
 } from "./googleCalendar";
 import type { GoogleCalendarStatus } from "./googleAuth";
 import { getAppVersionLabel } from "./appVersion";
+import { normalizeExternalUrl } from "./meetingUrl";
 
 export type ReminderRPC = {
 	bun: RPCSchema<{
@@ -149,6 +150,10 @@ export type ReminderRPC = {
 				params: { ruleId: number };
 				response: { ok: true };
 			};
+			openExternalUrl: {
+				params: { url: string };
+				response: { ok: boolean; error?: string };
+			};
 		};
 		messages: {};
 	}>;
@@ -224,6 +229,7 @@ function buildImportedListItem(row: ImportedEventRow): ReminderListItem {
 		allDay: row.all_day === 1,
 		source: row.source === "google" ? "google" : "ics",
 		readOnly: true,
+		meetingUrl: row.meeting_url ?? undefined,
 	};
 }
 
@@ -495,6 +501,14 @@ export function createReminderRPC(
 				removeImportedIgnoreRule: ({ ruleId }) => {
 					removeImportedIgnoreRuleDb(ruleId);
 					emitChanged("imported-ignore-rules");
+					return { ok: true };
+				},
+				openExternalUrl: ({ url }) => {
+					const safe = normalizeExternalUrl(url);
+					if (!safe) {
+						return { ok: false, error: "Link inválido." };
+					}
+					Utils.openExternal(safe);
 					return { ok: true };
 				},
 			},

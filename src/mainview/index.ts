@@ -19,6 +19,7 @@ interface ReminderListItem {
 	readOnly?: boolean;
 	nameFull?: string;
 	displayTags?: string[];
+	meetingUrl?: string;
 }
 
 interface ReminderInput {
@@ -169,6 +170,10 @@ type ReminderRPC = {
 				params: { ruleId: number };
 				response: { ok: true };
 			};
+			openExternalUrl: {
+				params: { url: string };
+				response: { ok: boolean; error?: string };
+			};
 		};
 		messages: {};
 	};
@@ -286,6 +291,7 @@ const ICONS: Record<string, string> = {
 	eyeOff: `<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>`,
 	refreshCw: `<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>`,
 	link2Off: `<path d="M9 17H7A5 5 0 0 1 7 7"/><path d="M15 7h2a5 5 0 0 1 0 10h-2"/><line x1="8" x2="16" y1="12" y2="12"/>`,
+	video: `<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>`,
 	search: `<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>`,
 	x: `<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`,
 };
@@ -854,6 +860,11 @@ function listItemsHtml() {
 							}
             </div>
             <div class="item-actions">
+              ${
+								item.meetingUrl
+									? `<button class="action-btn action-btn-meeting" data-open-meeting="${item.id}" title="Abrir reunião" aria-label="Abrir link da reunião">${icon("video", 16)}</button>`
+									: ""
+							}
               ${
 								state.filter === "completed" || item.readOnly
 									? ""
@@ -1432,6 +1443,16 @@ function bindListActions() {
 			const item = state.items.find((i) => i.id === id);
 			if (!item) return;
 			openImportedDismissModal(item);
+		});
+	});
+
+	document.querySelectorAll("[data-open-meeting]").forEach((btn) => {
+		btn.addEventListener("click", (e) => {
+			e.stopPropagation();
+			const id = Number(btn.getAttribute("data-open-meeting"));
+			const item = state.items.find((i) => i.id === id);
+			if (!item?.meetingUrl) return;
+			void electrobun.rpc!.request.openExternalUrl({ url: item.meetingUrl });
 		});
 	});
 }

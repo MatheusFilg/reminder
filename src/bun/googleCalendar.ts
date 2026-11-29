@@ -10,6 +10,7 @@ import {
 } from "./googleAuth";
 import { deleteImportedBySource, upsertImportedEvents } from "./importedEvents";
 import type { UpsertImportedInput } from "./importedEvents";
+import { extractMeetingUrlFromGoogleEvent } from "./meetingUrl";
 import { db, getSettings } from "./db";
 import { runSchedulerTick } from "./scheduler";
 
@@ -17,6 +18,11 @@ interface GoogleCalendarEventItem {
 	id: string;
 	summary?: string;
 	description?: string;
+	location?: string;
+	hangoutLink?: string;
+	conferenceData?: {
+		entryPoints?: { entryPointType?: string; uri?: string }[];
+	};
 	start?: { dateTime?: string; date?: string };
 	end?: { dateTime?: string; date?: string };
 	status?: string;
@@ -58,6 +64,7 @@ export function googleEventToUpsert(
 	} else {
 		return null;
 	}
+	const meetingUrl = extractMeetingUrlFromGoogleEvent(ev);
 	return {
 		externalId: calendarId
 			? googleImportedExternalId(calendarId, ev.id)
@@ -68,6 +75,7 @@ export function googleEventToUpsert(
 		endsAt,
 		allDay,
 		source: "google",
+		meetingUrl,
 	};
 }
 

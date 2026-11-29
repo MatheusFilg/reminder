@@ -92,4 +92,4 @@ O código da feature deve ler **um** desses caminhos (a Trama/Malho documentam n
 ## Referência no produto
 
 Card: `card-google-calendar-readonly` (fichário Backlog).  
-Modelo de dados: mesmo de `.ics` → `imported_events` com `source: google`.
+Modelo de dados: mesmo de `.ics` → `imported_events` com `source: google` (v0.1.8+: coluna `meeting_url` e botão de vídeo na lista para abrir link de reunião extraído na sync).
